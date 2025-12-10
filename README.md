@@ -92,6 +92,35 @@ We can then run the docker with the following command:
 docker run --gpus all -it -v /home/deekshasethi/repos/perception/bevfusion/data:/dataset --shm-size 16g --name bevfusion --hostname bevfusion bevfusion /bin/bash
 ```
 
+To mount the local repo into your docker to test out local changes- 
+
+```bash
+docker run --gpus all -it \
+  -v /home/deekshasethi/repos/bevfusion:/workspace \
+  -v /home/deekshasethi/repos/bevfusion/data:/dataset \
+  --shm-size 16g bevfusion:latest
+```
+
+**Quick Setup Command (One-liner)**
+
+To run docker, cd to workspace, and install the package in one command, add this to your `~/.bashrc`:
+
+```bash
+alias bevfusion-dev='docker run --gpus all -it -v /home/deekshasethi/repos/bevfusion:/workspace -v /home/deekshasethi/repos/bevfusion/data:/dataset --shm-size 16g bevfusion:latest bash -c "cd /workspace && python setup.py develop && bash"'
+```
+
+Then simply run:
+```bash
+bevfusion-dev
+```
+
+This will automatically:
+1. Start the docker container
+2. Mount your local repo as `/workspace`
+3. cd into `/workspace`
+4. Install the package with `python setup.py develop`
+5. Drop you into a bash shell ready to train/test
+
 To rerun the created container "bevfusion" and attach to it, use -
 ```bash
 docker start -ai bevfusion
@@ -205,13 +234,81 @@ torchpack dist-run -np 8 python tools/train.py configs/nuscenes/det/transfusion/
 
 For BEVFusion segmentation model, please run:
 ```bash
-torchpack dist-run -np 8 python tools/train.py configs/nuscenes/seg/fusion-bev256d2-lss.yaml --model.encoders.camera.backbone.init_cfg.checkpoint pretrained/swint-nuimages-pretrained.pth
+torchpack dist-run -np 1 python tools/train.py configs/nuscenes/seg/fusion-bev256d2-lss.yaml --model.encoders.camera.backbone.init_cfg.checkpoint pretrained/swint-nuimages-pretrained.pth
 ```
 
 Note: please run `tools/test.py` separately after training to get the final evaluation metrics.
 
 ## Deployment on TensorRT
 [CUDA-BEVFusion](https://github.com/NVIDIA-AI-IOT/Lidar_AI_Solution/tree/master/CUDA-BEVFusion): Best practice for TensorRT, which provides INT8 acceleration solutions and achieves 25fps on ORIN.
+
+
+## Run code with in debug mode in VSCode
+So the full sequence is now:
+
+Start container with debug port (on host):
+
+docker run --gpus all -it \
+  -p 5678:5678 \
+  -v /home/deekshasethi/repos/bevfusion:/workspace \
+  -v /home/deekshasethi/repos/bevfusion/data:/dataset \
+  -w /workspace \
+  --shm-size 16g \
+  bevfusion:latest \
+  bash
+
+
+Inside container (once):
+
+pip install debugpy
+
+
+Inside container (each debug run):
+
+torchpack dist-run -np 1 \
+  python -m debugpy --listen 0.0.0.0:5678 --wait-for-client \
+  tools/train.py \
+  configs/nuscenes/seg/fusion-bev256d2-lss.yaml \
+  --model.encoders.camera.backbone.init_cfg.checkpoint pretrained/swint-nuimages-pretrained.pth
+
+
+It will now hang waiting for VS Code to attach.
+
+VS Code launch.json (unchanged):
+
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Attach to bevfusion container",
+      "type": "python",
+      "request": "attach",
+      "connect": {
+        "host": "localhost",
+        "port": 5678
+      },
+      "pathMappings": [
+        {
+          "localRoot": "${workspaceFolder}",
+          "remoteRoot": "/workspace"
+        }
+      ],
+      "justMyCode": false
+    }
+  ]
+}
+
+
+Attach from VS Code:
+
+Open /home/deekshasethi/repos/bevfusion in VS Code.
+
+Select “Attach to bevfusion container”.
+
+Hit F5.
+
+Your breakpoints in tools/train.py etc. should start hitting.
+
 
 ## FAQs
 

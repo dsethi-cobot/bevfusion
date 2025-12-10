@@ -132,6 +132,9 @@ dmypy.json
 models/*
 data/*
 runs/*
+mmdet3d/data/*
+viz/*
+pretrained/*
 
 # torch hipify generated files
 *_hip.*

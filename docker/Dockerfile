@@ -25,5 +25,7 @@ RUN pip install mmcv==1.4.0 mmcv-full==1.4.0 mmdet==2.20.0
 RUN pip install nuscenes-devkit
 RUN pip install mpi4py==3.0.3
 RUN pip install numba==0.48.0
-RUN pip install "numpy<1.24"
 RUN pip install flash-attn==0.2.4
+# RUN pip install "numpy<1.24"
+RUN pip install "numpy<1.24" --force-reinstall
+
